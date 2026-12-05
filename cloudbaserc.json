@@ -8,7 +8,7 @@
       "client": {
         "use": "@cloudbase/framework-plugin-website",
         "inputs": {
-          "buildOutput": "./",
+          "buildOutput": "./dist",
           "ignore": [
             "backend/**",
             "deploy/**",
@@ -43,7 +43,7 @@
           "envVariables": {
             "NODE_ENV": "production",
             "PORT": "3002",
-            "JWT_SECRET": "your-jwt-secret-change-this",
+
             "JWT_EXPIRES_IN": "7d",
             "DB_PATH": "/app/data/tj_data_property.db",
             "UPLOAD_DIR": "/app/uploads",

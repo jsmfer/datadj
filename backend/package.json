@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "test": "node tests/storage.test.js",
     "dev": "nodemon server.js",
     "init-db": "node scripts/initDatabase.js"
   },

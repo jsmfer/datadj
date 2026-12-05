@@ -7,14 +7,12 @@ const jwt = require('jsonwebtoken');
 const { errorResponse } = require('../utils/helpers');
 
 // 确保JWT_SECRET有有效值
-const JWT_SECRET = process.env.JWT_SECRET && process.env.JWT_SECRET.trim() !== '' 
-    ? process.env.JWT_SECRET 
-    : 'tianjin-data-property-default-secret-key-2024';
+const JWT_SECRET = require('../session-secret');
 
-console.log('JWT_SECRET loaded:', JWT_SECRET ? 'Yes (length: ' + JWT_SECRET.length + ')' : 'No');
+const sessionVersion = passwordHash => require('crypto').createHmac('sha256', JWT_SECRET).update(passwordHash).digest('hex');
 
 // 认证中间件 - 需要登录
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
     const authHeader = req.headers.authorization;
     
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -25,7 +23,13 @@ const authMiddleware = (req, res, next) => {
     
     try {
         const decoded = jwt.verify(token, JWT_SECRET);
-        req.user = decoded;
+        const user = await require('../database').dbAsync.get(
+            'SELECT id, username, phone, role, password FROM users WHERE id = ? AND status = 1', [decoded.id]
+        );
+        if (!user) return res.status(401).json(errorResponse('账号已停用', 401));
+        if (decoded.version !== sessionVersion(user.password)) return res.sendStatus(401);
+        delete user.password;
+        req.user = user;
         next();
     } catch (error) {
         return res.status(401).json(errorResponse('认证令牌无效或已过期', 401));
@@ -81,5 +85,6 @@ module.exports = {
     authMiddleware,
     optionalAuth,
     requireAdmin,
-    requireRole
+    requireRole,
+    sessionVersion
 };

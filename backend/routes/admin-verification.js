@@ -4,7 +4,7 @@
 
 const express = require('express');
 const { body, validationResult } = require('express-validator');
-const { dbAsync } = require('../database');
+const { dbAsync, withTransaction } = require('../database');
 const { authMiddleware, requireAdmin } = require('../middleware/auth');
 const { successResponse, errorResponse, getPagination, getCurrentTimestamp } = require('../utils/helpers');
 
@@ -108,78 +108,81 @@ router.put('/applications/:id/review', authMiddleware, requireAdmin, [
         const { id } = req.params;
         const { status, comment } = req.body;
 
-        // 获取申请信息
-        const application = await dbAsync.get(
-            'SELECT * FROM verification_applications WHERE id = ?',
-            [id]
-        );
+        await withTransaction(async tx => {
+            // 获取申请信息
+            const application = await tx.get(
+                'SELECT * FROM verification_applications WHERE id = ?',
+                [id]
+            );
 
-        if (!application) {
-            return res.status(404).json(errorResponse('申请记录不存在', 404));
-        }
-
-        if (application.status !== 'pending') {
-            return res.status(400).json(errorResponse('该申请已审核，不能重复操作', 400));
-        }
-
-        // 更新申请状态
-        const now = getCurrentTimestamp();
-        await dbAsync.run(
-            `UPDATE verification_applications SET
-                status = ?,
-                review_comment = ?,
-                reviewed_by = ?,
-                reviewed_at = ?
-             WHERE id = ?`,
-            [status, comment || null, req.user.id, now, id]
-        );
-
-        // 如果审核通过，更新用户认证状态
-        if (status === 'approved') {
-            if (application.type === 'personal') {
-                // 个人认证：获取用户已有的 organization 作为所属机构
-                const user = await dbAsync.get(
-                    'SELECT organization FROM users WHERE id = ?',
-                    [application.user_id]
-                );
-                await dbAsync.run(
-                    `UPDATE users SET
-                        verified = 1,
-                        real_name = ?,
-                        id_card = ?,
-                        organization = COALESCE(?, organization),
-                        verified_at = ?
-                     WHERE id = ?`,
-                    [application.real_name, application.id_card, user?.organization, now, application.user_id]
-                );
-            } else if (application.type === 'enterprise') {
-                // 企业认证：法人姓名作为 real_name，企业名称作为 organization
-                await dbAsync.run(
-                    `UPDATE users SET
-                        verified = 1,
-                        real_name = COALESCE(?, real_name),
-                        organization = ?,
-                        org_code = ?,
-                        verified_at = ?
-                     WHERE id = ?`,
-                    [application.legal_person_name, application.enterprise_name, application.credit_code, now, application.user_id]
-                );
+            if (!application) {
+                throw Object.assign(new Error('申请记录不存在'), {status: 404});
             }
-        }
 
-        // 记录操作日志
-        await dbAsync.run(
-            `INSERT INTO operation_logs (user_id, username, action, module, description)
-             VALUES (?, ?, '审核认证', 'admin', ?)`,
-            [req.user.id, req.user.username, `审核${status === 'approved' ? '通过' : '拒绝'}了用户 ${application.user_id} 的${application.type === 'personal' ? '个人' : '企业'}认证申请`]
-        );
+            if (application.status !== 'pending') {
+                throw Object.assign(new Error('该申请已审核'), {status: 409});
+            }
+
+            // 更新申请状态
+            const now = getCurrentTimestamp();
+            await tx.run(
+                `UPDATE verification_applications SET
+                    status = ?,
+                    review_comment = ?,
+                    reviewed_by = ?,
+                    reviewed_at = ?
+                 WHERE id = ?`,
+                [status, comment || null, req.user.id, now, id]
+            );
+
+            // 如果审核通过，更新用户认证状态
+            if (status === 'approved') {
+                if (application.type === 'personal') {
+                    // 个人认证：获取用户已有的 organization 作为所属机构
+                    const user = await tx.get(
+                        'SELECT organization FROM users WHERE id = ?',
+                        [application.user_id]
+                    );
+                    await tx.run(
+                        `UPDATE users SET
+                            verified = 1,
+                            real_name = ?,
+                            id_card = ?,
+                            organization = COALESCE(?, organization),
+                            verified_at = ?
+                         WHERE id = ?`,
+                        [application.real_name, application.id_card, user?.organization, now, application.user_id]
+                    );
+                } else if (application.type === 'enterprise') {
+                    // 企业认证：法人姓名作为 real_name，企业名称作为 organization
+                    await tx.run(
+                        `UPDATE users SET
+                            verified = 1,
+                            real_name = COALESCE(?, real_name),
+                            organization = ?,
+                            org_code = ?,
+                            verified_at = ?
+                         WHERE id = ?`,
+                        [application.legal_person_name, application.enterprise_name, application.credit_code, now, application.user_id]
+                    );
+                }
+            }
+
+            // 记录操作日志
+            await tx.run(
+                `INSERT INTO operation_logs (user_id, username, action, module, description)
+                 VALUES (?, ?, '审核认证', 'admin', ?)`,
+                [req.user.id, req.user.username, `审核${status === 'approved' ? '通过' : '拒绝'}了用户 ${application.user_id} 的${application.type === 'personal' ? '个人' : '企业'}认证申请`]
+            );
+        });
 
         const statusText = status === 'approved' ? '通过' : '拒绝';
         res.json(successResponse(null, `审核${statusText}完成`));
 
     } catch (error) {
         console.error('审核认证申请错误:', error);
-        res.status(500).json(errorResponse('审核失败: ' + error.message));
+        const code = error.status || 500;
+        res.status(code).json(errorResponse(code === 500 ? '审核失败' : error.message, code));
     }
 });
 

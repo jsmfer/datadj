@@ -27,12 +27,7 @@ app.use(morgan('dev'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// 静态文件服务 - 上传文件
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
-    maxAge: process.env.NODE_ENV === 'production' ? '1d' : 0,
-    etag: true,
-    lastModified: true
-}));
+app.use(express.static(path.join(__dirname, '..', 'dist')));
 
 // 管理后台静态文件
 app.use('/admin', express.static(path.join(__dirname, 'admin'), {
@@ -53,7 +48,12 @@ app.use('/api/verification', require('./routes/verification'));
 app.use('/api/consultation', require('./routes/consultation'));
 
 // 健康检查
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+    try {
+        await require('./database').dbAsync.get('SELECT id FROM users LIMIT 1');
+    } catch {
+        return res.status(503).json({ status: 'unavailable' });
+    }
     const now = new Date();
     res.json({
         status: 'ok',
@@ -125,7 +125,7 @@ if (!fs.existsSync(uploadsDir)) {
 }
 
 // 启动服务器
-app.listen(PORT, '0.0.0.0', () => {
+app.listen(PORT, process.env.LISTEN_HOST || '0.0.0.0', () => {
     console.log(`
 ╔════════════════════════════════════════════════════════════╗
 ║     天津数据产权登记服务平台 - 后端API服务                  ║

@@ -27,19 +27,14 @@ router.get('/', optionalAuth, async (req, res) => {
         const { 
             keyword, 
             category, 
-            status = 'approved', 
+
             dataType, 
             sortBy = 'created_at',
             sortOrder = 'DESC'
         } = req.query;
 
-        let whereClause = 'WHERE 1=1';
+        let whereClause = "WHERE r.status = 'approved'";
         const params = [];
-
-        if (status) {
-            whereClause += ' AND r.status = ?';
-            params.push(status);
-        }
 
         if (category) {
             whereClause += ' AND r.category = ?';
@@ -69,7 +64,7 @@ router.get('/', optionalAuth, async (req, res) => {
         const order = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
         const rows = await dbAsync.all(
-            `SELECT r.*, u.phone as holder_phone, u.organization as holder_organization
+            `SELECT r.id, r.registration_no, r.title, r.description, r.category, r.data_type, r.data_size, r.status, r.created_at, r.view_count, u.organization AS holder_organization
              FROM registrations r
              LEFT JOIN users u ON r.holder_id = u.id
              ${whereClause}
@@ -111,10 +106,10 @@ router.get('/:id', optionalAuth, async (req, res) => {
         const { id } = req.params;
 
         const item = await dbAsync.get(
-            `SELECT r.*, u.phone as holder_phone, u.email as holder_email, u.organization as holder_organization
+            `SELECT r.id, r.registration_no, r.title, r.description, r.category, r.data_type, r.data_size, r.status, r.created_at, r.view_count, u.organization AS holder_organization
              FROM registrations r
              LEFT JOIN users u ON r.holder_id = u.id
-             WHERE r.id = ? OR r.registration_no = ?`,
+             WHERE r.status = 'approved' AND (r.id = ? OR r.registration_no = ?)`,
             [id, id]
         );
 
@@ -128,11 +123,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
             [item.id]
         );
 
-        // 获取相关文件
-        const files = await dbAsync.all(
-            'SELECT * FROM registration_files WHERE registration_id = ?',
-            [item.id]
-        );
+
 
         // 检查是否已收藏
         let isBookmarked = false;
@@ -152,7 +143,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
             dataSizeText: dataSizeMap[item.data_size],
             statusText: statusMap[item.status]?.text,
             statusClass: statusMap[item.status]?.class,
-            files,
+            files: [],
             isBookmarked
         }));
 

@@ -20,239 +20,21 @@ const getCurrentTimestamp = () => {
 };
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
-const DB_PATH = path.join(DATA_DIR, 'tj_data_property.db');
+const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'tj_data_property.db');
 
 // 确保数据目录存在
 if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-// 删除旧数据库（如果存在）
 if (fs.existsSync(DB_PATH)) {
-    fs.unlinkSync(DB_PATH);
-    console.log('🗑️  已删除旧数据库');
+    throw new Error('目标数据库已存在，请使用迁移流程');
 }
 
 const db = new sqlite3.Database(DB_PATH);
 
 // 创建表的SQL语句
-const createTablesSQL = `
--- 用户表
-CREATE TABLE users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username VARCHAR(50) NOT NULL,
-    phone VARCHAR(20) UNIQUE NOT NULL,
-    email VARCHAR(100) UNIQUE,
-    password VARCHAR(255) NOT NULL,
-    role VARCHAR(20) DEFAULT 'data_holder' CHECK (role IN ('data_holder', 'data_user', 'regulator', 'admin')),
-    avatar VARCHAR(255),
-    real_name VARCHAR(50),
-    id_card VARCHAR(18),
-    organization VARCHAR(100),
-    org_code VARCHAR(50),
-    verified INTEGER DEFAULT 0,
-    verified_at DATETIME,
-    status INTEGER DEFAULT 1 CHECK (status IN (0, 1)),
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-
--- 数据产权登记表
-CREATE TABLE registrations (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    registration_no VARCHAR(50) UNIQUE NOT NULL,
-    title VARCHAR(200) NOT NULL,
-    category VARCHAR(50) NOT NULL CHECK (category IN ('financial', 'medical', 'traffic', 'education', 'industrial', 'other')),
-    data_type VARCHAR(50) NOT NULL CHECK (data_type IN ('structured', 'unstructured', 'semi-structured', 'real-time')),
-    data_size VARCHAR(20) CHECK (data_size IN ('small', 'medium', 'large', 'extra-large')),
-    data_source TEXT,
-    application_scene TEXT,
-    update_frequency VARCHAR(20) CHECK (update_frequency IN ('real-time', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'static')),
-    data_format VARCHAR(50),
-    expected_value TEXT,
-    description TEXT,
-    holder_id INTEGER NOT NULL,
-    holder_name VARCHAR(100) NOT NULL,
-    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'reviewing', 'approved', 'rejected', 'revoked')),
-    review_comment TEXT,
-    reviewed_by INTEGER,
-    reviewed_at DATETIME,
-    published_at DATETIME,
-    expires_at DATETIME,
-    view_count INTEGER DEFAULT 0,
-    bookmark_count INTEGER DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (holder_id) REFERENCES users(id),
-    FOREIGN KEY (reviewed_by) REFERENCES users(id)
-);
-
--- 登记文件表
-CREATE TABLE registration_files (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    registration_id INTEGER NOT NULL,
-    file_type VARCHAR(20) NOT NULL CHECK (file_type IN ('sample', 'ownership', 'additional', 'other')),
-    file_name VARCHAR(255) NOT NULL,
-    original_name VARCHAR(255) NOT NULL,
-    file_path VARCHAR(500) NOT NULL,
-    file_url VARCHAR(500) NOT NULL,
-    file_size INTEGER,
-    mime_type VARCHAR(100),
-    uploaded_by INTEGER,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (registration_id) REFERENCES registrations(id) ON DELETE CASCADE,
-    FOREIGN KEY (uploaded_by) REFERENCES users(id)
-);
-
--- 维权申请表
-CREATE TABLE protection_cases (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    case_no VARCHAR(50) UNIQUE NOT NULL,
-    title VARCHAR(200),
-    applicant_id INTEGER NOT NULL,
-    applicant_name VARCHAR(100) NOT NULL,
-    applicant_phone VARCHAR(20) NOT NULL,
-    registration_id INTEGER,
-    registration_title VARCHAR(200),
-    infringement_type VARCHAR(50) NOT NULL CHECK (infringement_type IN ('unauthorized-use', 'data-theft', 'copyright-infringement', 'breach-contract', 'other', 'copyright', 'trademark', 'trade_secret', 'trade-secret', 'data_breach', 'data-breach', 'unauthorized_use', 'unauthorized-use', 'patent')),
-    description TEXT NOT NULL,
-    infringer_info TEXT,
-    expected_solution TEXT,
-    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'investigating', 'resolved', 'closed', 'rejected')),
-    handler_id INTEGER,
-    handler_name VARCHAR(100),
-    handle_comment TEXT,
-    progress INTEGER DEFAULT 0 CHECK (progress >= 0 AND progress <= 100),
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    resolved_at DATETIME,
-    FOREIGN KEY (applicant_id) REFERENCES users(id),
-    FOREIGN KEY (registration_id) REFERENCES registrations(id),
-    FOREIGN KEY (handler_id) REFERENCES users(id)
-);
-
--- 维权案件证据文件表
-CREATE TABLE protection_evidence (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    case_id INTEGER NOT NULL,
-    file_name VARCHAR(255) NOT NULL,
-    file_path VARCHAR(500) NOT NULL,
-    file_size INTEGER,
-    description TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (case_id) REFERENCES protection_cases(id) ON DELETE CASCADE
-);
-
--- 异议申请表
-CREATE TABLE objections (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    registration_id INTEGER NOT NULL,
-    objector_name VARCHAR(100) NOT NULL,
-    objector_contact VARCHAR(100) NOT NULL,
-    objection_type VARCHAR(50) NOT NULL CHECK (objection_type IN ('ownership', 'accuracy', 'duplicate', 'other')),
-    reason TEXT NOT NULL,
-    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'resolved', 'rejected')),
-    handler_comment TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    resolved_at DATETIME,
-    FOREIGN KEY (registration_id) REFERENCES registrations(id)
-);
-
--- 收藏表
-CREATE TABLE bookmarks (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    registration_id INTEGER NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY (registration_id) REFERENCES registrations(id) ON DELETE CASCADE,
-    UNIQUE(user_id, registration_id)
-);
-
--- 新闻公告表
-CREATE TABLE news (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title VARCHAR(200) NOT NULL,
-    content TEXT NOT NULL,
-    summary TEXT,
-    cover_image VARCHAR(255),
-    author_id INTEGER,
-    author_name VARCHAR(100),
-    category VARCHAR(50),
-    is_published INTEGER DEFAULT 0,
-    published_at DATETIME,
-    view_count INTEGER DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (author_id) REFERENCES users(id)
-);
-
--- 操作日志表
-CREATE TABLE operation_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER,
-    username VARCHAR(100),
-    action VARCHAR(100) NOT NULL,
-    module VARCHAR(50),
-    description TEXT,
-    ip_address VARCHAR(50),
-    user_agent TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id)
-);
-
--- 认证申请表
-CREATE TABLE verification_applications (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    type VARCHAR(20) NOT NULL CHECK (type IN ('personal', 'enterprise')),
-    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
-    
-    -- 个人认证信息
-    real_name VARCHAR(50),
-    id_card VARCHAR(18),
-    id_card_front VARCHAR(255),      -- 身份证正面
-    id_card_back VARCHAR(255),       -- 身份证反面
-    
-    -- 企业认证信息
-    enterprise_name VARCHAR(100),
-    credit_code VARCHAR(50),         -- 统一社会信用代码
-    business_license VARCHAR(255),   -- 营业执照
-    authorization_letter VARCHAR(255), -- 授权函
-    legal_person_name VARCHAR(50),   -- 法人姓名
-    legal_person_id_card VARCHAR(18), -- 法人身份证
-    
-    -- 审核信息
-    review_comment TEXT,
-    reviewed_by INTEGER,
-    reviewed_at DATETIME,
-    
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id),
-    FOREIGN KEY (reviewed_by) REFERENCES users(id)
-);
-
--- 系统配置表
-CREATE TABLE system_config (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    config_key VARCHAR(100) UNIQUE NOT NULL,
-    config_value TEXT,
-    description TEXT,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-
--- 创建索引
-CREATE INDEX idx_users_phone ON users(phone);
-CREATE INDEX idx_users_status ON users(status);
-CREATE INDEX idx_registrations_status ON registrations(status);
-CREATE INDEX idx_registrations_category ON registrations(category);
-CREATE INDEX idx_registrations_holder ON registrations(holder_id);
-CREATE INDEX idx_registrations_created ON registrations(created_at);
-CREATE INDEX idx_protection_cases_status ON protection_cases(status);
-CREATE INDEX idx_protection_cases_applicant ON protection_cases(applicant_id);
-CREATE INDEX idx_bookmarks_user ON bookmarks(user_id);
-`;
+const createTablesSQL = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
 
 // 初始化数据
 async function initData() {
@@ -393,11 +175,11 @@ db.exec(createTablesSQL, async (err) => {
     console.log('✅ 数据表创建成功');
     
     try {
-        await initData();
+        if (process.env.NODE_ENV !== 'production' && process.argv.includes('--demo')) {
+            await initData();
+        }
         console.log('\n🎉 数据库初始化完成！');
-        console.log('\n默认账号：');
-        console.log('  管理员: admin / admin123');
-        console.log('  测试用户: 13800138000 / 123456');
+
         db.close();
     } catch (error) {
         console.error('❌ 初始化数据失败:', error.message);

@@ -143,7 +143,7 @@ router.post('/:registrationId', authMiddleware, (req, res, next) => {
                     fileName: file.originalname,
                     fileSize: file.size,
                     mimeType: file.mimetype,
-                    url: `/uploads/registrations/${path.basename(path.dirname(file.path))}/${path.basename(file.path)}`
+                    url: `/api/upload/file/${result.id}`
                 });
             }
         }
@@ -157,6 +157,20 @@ router.post('/:registrationId', authMiddleware, (req, res, next) => {
         console.error('保存文件信息错误:', error);
         res.status(500).json(errorResponse('保存文件信息失败'));
     }
+});
+
+router.get('/file/:id', authMiddleware, async (req, res, next) => {
+    try {
+        const file = await dbAsync.get(
+            `SELECT f.file_path, f.original_name, r.holder_id FROM registration_files f
+             JOIN registrations r ON r.id = f.registration_id WHERE f.id = ?`, [req.params.id]);
+        if (!file || (file.holder_id !== req.user.id && !['admin','regulator'].includes(req.user.role))) {
+            return res.sendStatus(404);
+        }
+        const parts = file.file_path.replace(/\\\\/g, '/').split('/registrations/').pop();
+        res.set('Cache-Control', 'private, no-store');
+        res.download(parts, file.original_name, {root: uploadsDir}, err => { if (err) next(err); });
+    } catch (err) { next(err); }
 });
 
 // 获取登记的文件列表
@@ -195,7 +209,7 @@ router.get('/:registrationId', authMiddleware, async (req, res) => {
         // 格式化URL
         const formattedFiles = files.map(f => ({
             ...f,
-            url: f.url.startsWith('uploads/') ? `/${f.url}` : f.url
+            url: `/api/upload/file/${f.id}`
         }));
         
         res.json(successResponse(formattedFiles));

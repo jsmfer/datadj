@@ -57,7 +57,7 @@ tar czf "$TEMP_DIR/datadj.tar.gz" \
     --exclude='.git' \
     --exclude='.DS_Store' \
     --exclude='uploads' \
-    --exclude='data/*.db' \
+    --exclude='data' --exclude='*.sqlite' --exclude='.env*' --exclude='*.log' --exclude='dist' \
     --exclude='logs' \
     -C "$PROJECT_ROOT" .
 

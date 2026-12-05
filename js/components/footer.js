@@ -6,7 +6,7 @@
 class FooterComponent {
     constructor(options = {}) {
         this.containerId = options.containerId || 'footer-container';
-        this.apiBaseUrl = options.apiBaseUrl || 'http://localhost:3002/api/site-config';
+        this.apiBaseUrl = options.apiBaseUrl || '/api/site-config';
         this.config = null;
         this.defaultConfig = {
             siteName: '天津数据产权登记平台',
@@ -277,7 +277,7 @@ class FooterComponent {
      */
     async getStats() {
         try {
-            const response = await fetch(`http://localhost:3002/api/registrations/stats/overview`);
+            const response = await fetch(`/api/registrations/stats/overview`);
             if (response.ok) {
                 const result = await response.json();
                 return result.data;

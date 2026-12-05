@@ -18,7 +18,7 @@ async function fetchSiteConfig() {
         }
         
         console.log('[Layout] 从API获取配置...');
-        const response = await fetch('http://localhost:3002/api/site-config');
+        const response = await fetch('/api/site-config');
         const result = await response.json();
         
         if (result.success) {

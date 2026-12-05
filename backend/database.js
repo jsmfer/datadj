@@ -6,7 +6,7 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 
-const DB_PATH = path.join(__dirname, 'data', 'tj_data_property.db');
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'tj_data_property.db');
 
 // 创建数据库连接
 const db = new sqlite3.Database(DB_PATH, (err) => {
@@ -21,7 +21,7 @@ const db = new sqlite3.Database(DB_PATH, (err) => {
 db.run('PRAGMA foreign_keys = ON');
 
 // 数据库查询封装 - Promise版本
-const dbAsync = {
+const wrapConnection = db => ({
     run: (sql, params = []) => {
         return new Promise((resolve, reject) => {
             db.run(sql, params, function(err) {
@@ -48,6 +48,25 @@ const dbAsync = {
             });
         });
     }
-};
-
-module.exports = { db, dbAsync };
+});
+const dbAsync = wrapConnection(db);
+async function withTransaction(work) {
+    const connection = new sqlite3.Database(DB_PATH);
+    const tx = wrapConnection(connection);
+    try {
+        await tx.run('PRAGMA foreign_keys = ON');
+        await tx.run('PRAGMA busy_timeout = 5000');
+        await tx.run('BEGIN IMMEDIATE');
+        try {
+            const result = await work(tx);
+            await tx.run('COMMIT');
+            return result;
+        } catch (err) {
+            await tx.run('ROLLBACK');
+            throw err;
+        }
+    } finally {
+        await new Promise((resolve, reject) => connection.close(err => err ? reject(err) : resolve()));
+    }
+}
+module.exports = { db, dbAsync, withTransaction };

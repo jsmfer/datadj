@@ -6,7 +6,7 @@
 class HeaderComponent {
     constructor(options = {}) {
         this.containerId = options.containerId || 'header-container';
-        this.apiBaseUrl = options.apiBaseUrl || 'http://localhost:3002/api/site-config';
+        this.apiBaseUrl = options.apiBaseUrl || '/api/site-config';
         this.currentPage = options.currentPage || '';
         this.config = null;
         this.defaultConfig = {
@@ -180,7 +180,7 @@ class HeaderComponent {
                         账户设置
                     </a>
                     ${userInfo?.role === 'admin' ? `
-                        <a href="http://localhost:3002/admin/" target="_blank" class="block px-4 py-2 text-sm text-white hover:bg-white hover:bg-opacity-10">
+                        <a href="/admin/" target="_blank" class="block px-4 py-2 text-sm text-white hover:bg-white hover:bg-opacity-10">
                             管理后台
                         </a>
                     ` : ''}
@@ -367,7 +367,7 @@ class HeaderComponent {
         const password = document.getElementById('login-password').value;
 
         try {
-            const response = await fetch(`http://localhost:3002/api/auth/login`, {
+            const response = await fetch(`/api/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ phone, password })

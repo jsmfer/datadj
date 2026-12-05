@@ -103,25 +103,7 @@ configure_env() {
 configure_jwt() {
     print_info "配置 JWT 密钥..."
     
-    CURRENT_JWT=$(grep '"JWT_SECRET"' cloudbaserc.json | cut -d'"' -f4)
-    
-    if [ "$CURRENT_JWT" != "your-jwt-secret-change-this" ]; then
-        print_info "JWT 密钥已配置"
-        return
-    fi
-    
-    read -p "请输入 JWT 密钥 (留空自动生成): " jwt_secret
-    
-    if [ -z "$jwt_secret" ]; then
-        jwt_secret=$(openssl rand -base64 32 2>/dev/null || date +%s | sha256sum | base64 | head -c 32)
-        print_info "已自动生成 JWT 密钥"
-    fi
-    
-    # 更新配置文件
-    sed -i.bak "s/\"JWT_SECRET\": \"your-jwt-secret-change-this\"/\"JWT_SECRET\": \"$jwt_secret\"/" cloudbaserc.json
-    rm -f cloudbaserc.json.bak
-    
-    print_success "JWT 密钥已配置"
+    print_info "请通过云托管运行环境注入 JWT_SECRET"
 }
 
 # 本地测试构建
@@ -149,7 +131,7 @@ test_build() {
 deploy_frontend() {
     print_info "部署前端到静态网站托管..."
     
-    tcb framework:deploy client
+    node deploy/build-client.js && tcb framework:deploy client
     
     print_success "前端部署完成"
 }

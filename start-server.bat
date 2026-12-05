@@ -18,7 +18,7 @@ echo ✅ Node.js 已安装
 echo 📦 检查后端依赖...
 cd backend
 if not exist "node_modules" (
-    npm install
+    call npm ci || exit /b 1
 )
 
 :: 初始化数据库
@@ -29,27 +29,5 @@ if not exist "data\tj_data_property.db" (
     echo    数据库已存在，跳过初始化
 )
 
-:: 启动前端服务器
 cd ..
-echo 🎨 启动前端服务器...
-start /b python -m http.server 8888 >nul 2>&1
-
-echo.
-echo ═══════════════════════════════════════════════════════════
-echo   服务启动成功！
-echo ═══════════════════════════════════════════════════════════
-echo.
-echo   📱 前端访问: http://localhost:8888
-echo   🔧 后端API:  http://localhost:3002/api
-echo   🎛️  管理后台: http://localhost:3002/admin/
-echo.
-echo   管理员账号: admin / admin123
-echo   测试账号:   13800138000 / 123456
-echo.
-echo ═══════════════════════════════════════════════════════════
-echo.
-
-:: 启动后端服务器
-node backend/server.js
-
-pause
+node deploy\build-client.js && node backend\server.js

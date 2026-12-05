@@ -5,7 +5,21 @@
 // 函数已挂载到window对象
 'use strict';
 
-const API_BASE = 'http://localhost:3002/api';
+const API_BASE = '/api';
+function escapeHtml(value) {
+    const span = document.createElement('span');
+    span.textContent = value ?? '';
+    return span.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+async function downloadAttachment(id) {
+    const response = await fetch(API_BASE + '/upload/file/' + id, {headers: {Authorization: 'Bearer ' + authToken}});
+    if (!response.ok) return alert('下载失败');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = '附件';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
 
 // 全局状态
 let currentPage = 'dashboard';
@@ -185,8 +199,8 @@ window.loadDashboard = async function() {
             pendingListEl.innerHTML = data.pendingList.map(item => `
                 <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                        <p class="font-medium">${item.title}</p>
-                        <p class="text-sm text-gray-500">${item.holder_name} · ${item.registration_no}</p>
+                        <p class="font-medium">${escapeHtml(item.title)}</p>
+                        <p class="text-sm text-gray-500">${escapeHtml(item.holder_name)} · ${item.registration_no}</p>
                     </div>
                     <button onclick="openReviewModal(${item.id})" class="text-blue-600 hover:text-blue-800 text-sm">审核</button>
                 </div>
@@ -267,9 +281,9 @@ window.loadRegistrations = async function(page = 1) {
             tbody.innerHTML = list.map(item => `
                 <tr class="hover:bg-gray-50">
                     <td class="px-6 py-4 text-sm font-mono">${item.registration_no}</td>
-                    <td class="px-6 py-4 text-sm font-medium">${item.title}</td>
+                    <td class="px-6 py-4 text-sm font-medium">${escapeHtml(item.title)}</td>
                     <td class="px-6 py-4 text-sm">${categoryMap(item.category)}</td>
-                    <td class="px-6 py-4 text-sm">${item.holder_name}</td>
+                    <td class="px-6 py-4 text-sm">${escapeHtml(item.holder_name)}</td>
                     <td class="px-6 py-4">${statusBadge(item.status)}</td>
                     <td class="px-6 py-4 text-sm text-gray-500">${formatDate(item.created_at)}</td>
                     <td class="px-6 py-4">
@@ -467,14 +481,10 @@ window.viewRegistrationDetail = async function(id) {
                                     ${sampleFiles.map(file => `
                                         <div class="flex items-center justify-between bg-white p-2 rounded">
                                             <div class="flex items-center space-x-2">
-                                                <span class="text-sm">${file.file_name || file.original_name}</span>
+                                                <span class="text-sm">${escapeHtml(file.file_name || file.original_name)}</span>
                                                 <span class="text-xs text-gray-400">(${formatFileSize(file.file_size)})</span>
                                             </div>
-                                            <a href="http://localhost:3002${file.url || file.file_path}" 
-                                               target="_blank"
-                                               class="text-blue-600 hover:text-blue-800 text-sm">
-                                                查看
-                                            </a>
+                                            <button onclick="downloadAttachment(${Number(file.id)})">下载</button>
                                         </div>
                                     `).join('')}
                                 </div>
@@ -488,14 +498,10 @@ window.viewRegistrationDetail = async function(id) {
                                     ${ownershipFiles.map(file => `
                                         <div class="flex items-center justify-between bg-white p-2 rounded">
                                             <div class="flex items-center space-x-2">
-                                                <span class="text-sm">${file.file_name || file.original_name}</span>
+                                                <span class="text-sm">${escapeHtml(file.file_name || file.original_name)}</span>
                                                 <span class="text-xs text-gray-400">(${formatFileSize(file.file_size)})</span>
                                             </div>
-                                            <a href="http://localhost:3002${file.url || file.file_path}" 
-                                               target="_blank"
-                                               class="text-blue-600 hover:text-blue-800 text-sm">
-                                                查看
-                                            </a>
+                                            <button onclick="downloadAttachment(${Number(file.id)})">下载</button>
                                         </div>
                                     `).join('')}
                                 </div>
@@ -509,14 +515,10 @@ window.viewRegistrationDetail = async function(id) {
                                     ${additionalFiles.map(file => `
                                         <div class="flex items-center justify-between bg-white p-2 rounded">
                                             <div class="flex items-center space-x-2">
-                                                <span class="text-sm">${file.file_name || file.original_name}</span>
+                                                <span class="text-sm">${escapeHtml(file.file_name || file.original_name)}</span>
                                                 <span class="text-xs text-gray-400">(${formatFileSize(file.file_size)})</span>
                                             </div>
-                                            <a href="http://localhost:3002${file.url || file.file_path}" 
-                                               target="_blank"
-                                               class="text-blue-600 hover:text-blue-800 text-sm">
-                                                查看
-                                            </a>
+                                            <button onclick="downloadAttachment(${Number(file.id)})">下载</button>
                                         </div>
                                     `).join('')}
                                 </div>
@@ -538,7 +540,7 @@ window.viewRegistrationDetail = async function(id) {
         content.innerHTML = `
             <div class="grid grid-cols-2 gap-4">
                 <div class="col-span-2 bg-gray-50 p-4 rounded-lg">
-                    <h4 class="font-bold text-lg mb-2">${item.title}</h4>
+                    <h4 class="font-bold text-lg mb-2">${escapeHtml(item.title)}</h4>
                     <p class="text-gray-500">${item.registration_no}</p>
                 </div>
                 <div>
@@ -579,7 +581,7 @@ window.viewRegistrationDetail = async function(id) {
                 </div>
                 <div class="col-span-2 border-t pt-4">
                     <label class="text-sm text-gray-500">持有人信息</label>
-                    <p class="font-medium">${item.holder_name} (ID: ${item.holder_id})</p>
+                    <p class="font-medium">${escapeHtml(item.holder_name)} (ID: ${item.holder_id})</p>
                     <p class="text-sm text-gray-500">电话: ${item.holder_phone || '-'}</p>
                 </div>
                 <div class="col-span-2">
@@ -590,7 +592,7 @@ window.viewRegistrationDetail = async function(id) {
                 ${item.review_comment ? `
                 <div class="col-span-2 bg-yellow-50 p-3 rounded">
                     <label class="text-sm text-yellow-700">审核意见</label>
-                    <p class="text-sm mt-1">${item.review_comment}</p>
+                    <p class="text-sm mt-1">${escapeHtml(item.review_comment)}</p>
                     <p class="text-xs text-gray-500 mt-1">审核人: ${item.reviewer_name || '管理员'} · ${formatDate(item.reviewed_at)}</p>
                 </div>
                 ` : ''}
@@ -2727,7 +2729,7 @@ window.viewSuccessCaseDetail = async function(id) {
         
         const content = `
             <div class="space-y-4">
-                <div><span class="text-gray-500">标题:</span> ${item.title}</div>
+                <div><span class="text-gray-500">标题:</span> ${escapeHtml(item.title)}</div>
                 <div><span class="text-gray-500">类型:</span> ${item.case_type || '-'}</div>
                 <div><span class="text-gray-500">结果:</span> ${item.result || '-'}</div>
                 <div><span class="text-gray-500">金额:</span> ${item.amount ? '¥' + parseFloat(item.amount).toLocaleString() : '-'}</div>
@@ -2766,7 +2768,7 @@ window.editSuccessCase = async function(id) {
                 <input type="hidden" id="editSuccessCaseId" value="${item.id}">
                 <div>
                     <label class="block text-sm font-medium mb-1">案例标题</label>
-                    <input type="text" id="editSuccessCaseTitle" class="w-full border rounded px-3 py-2" value="${item.title}" required>
+                    <input type="text" id="editSuccessCaseTitle" class="w-full border rounded px-3 py-2" value="${escapeHtml(item.title)}" required>
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1">案件类型</label>

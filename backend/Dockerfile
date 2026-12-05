@@ -14,13 +14,14 @@ RUN apk add --no-cache python3 make g++ curl
 COPY package*.json ./
 
 # 安装依赖
-RUN npm install --production
+RUN npm ci --omit=dev
 
 # 复制应用代码
 COPY . .
 
 # 创建必要目录
-RUN mkdir -p data uploads/registrations logs
+RUN mkdir -p data uploads/registrations logs && chown -R node:node data uploads logs
+USER node
 
 # 暴露端口
 EXPOSE 3002

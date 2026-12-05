@@ -16,11 +16,11 @@ services:
     container_name: tj-data-property-app
     restart: unless-stopped
     ports:
-      - "3002:3002"
+      - "127.0.0.1:3002:3002"
     environment:
       - NODE_ENV=production
       - PORT=3002
-      - JWT_SECRET=${JWT_SECRET:-your-secret-key-change-this}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET before deployment}
       - JWT_EXPIRES_IN=7d
       - DB_PATH=/app/data/tj_data_property.db
       - UPLOAD_DIR=/app/uploads
@@ -48,9 +48,9 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ../:/usr/share/nginx/html:ro
+      - ../dist:/usr/share/nginx/html:ro
       - ../backend/admin:/usr/share/nginx/html/admin:ro
-      - app-uploads:/usr/share/nginx/html/uploads:ro
+
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./ssl:/etc/nginx/ssl:ro
     depends_on:

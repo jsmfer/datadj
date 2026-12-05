@@ -79,53 +79,19 @@ git clone <repository-url>
 cd datadj
 ```
 
-### 2. 安装依赖
-```bash
-cd backend
-npm install
-```
+### 本地运行
 
-### 3. 初始化数据库
-```bash
-npm run init-db
-```
+从项目根目录运行 `bash start-server.sh`（Windows 运行 `start-server.bat`）。首页、API 和管理后台共用端口 3002。首页为 http://localhost:3002 ，后台为 http://localhost:3002/admin/ 。
 
-### 4. 启动服务
+启动脚本会生成 dist 静态目录并在空环境建库。单独构建前端用 `node deploy/build-client.js`。在 backend 目录运行 `npm ci` 和 `npm test` 可安装依赖并执行回归检查。
 
-**macOS/Linux:**
-```bash
-./start-server.sh
-```
+首次初始化只创建表结构。仅在独立的空白开发库需要演示账号时运行 `npm run init-db -- --demo`。已有数据库会受到覆盖保护。生产环境需单独注入随机 JWT_SECRET（至少 32 字符），更新后用户需重新登录。
 
-**Windows:**
-```bash
-start-server.bat
-```
+### 容器部署与数据恢复
 
-**手动启动:**
-```bash
-# 终端1 - 启动前端（端口 8888）
-python3 -m http.server 8888
+在仓库根目录构建前端后，执行 `docker compose -f deploy/docker-compose.yml up -d --build`。首次使用空数据卷时，先用 `docker compose -f deploy/docker-compose.yml run --rm app node scripts/initDatabase.js` 创建表结构。旧卷沿用已有数据库。发布后从反向代理访问 /api/health 检查数据库就绪状态。
 
-# 终端2 - 启动后端（端口 3002）
-cd backend
-npm start
-```
-
-### 5. 访问系统
-
-- 前端访问: http://localhost:8888
-- 后端API: http://localhost:3002/api
-- 管理后台: http://localhost:3002/admin/
-
-## 默认账号
-
-| 账号 | 密码 | 角色 |
-|------|------|------|
-| admin | admin123 | 管理员 |
-| 13800138000 | 123456 | 数据持有方 |
-| 13900139000 | 123456 | 数据使用方 |
-| 13700137000 | 123456 | 监管方 |
+备份前暂停所有业务写入，使用 SQLite 的 .backup 命令生成一致性快照，并将同一时点的 uploads 目录和快照一起存入受限备份位置。恢复演练使用独立空目录，恢复快照及附件，并检查数据库完整性、登录和附件下载。
 
 ## 项目结构
 

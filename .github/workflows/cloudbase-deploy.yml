@@ -34,14 +34,12 @@ jobs:
     - name: Run tests (if available)
       run: |
         cd backend
-        npm test || echo "No tests specified"
-      continue-on-error: true
+        npm test
     
     - name: Build Docker image (test)
       run: |
         cd backend
         docker build -t datadj-api:test .
-      continue-on-error: true
 
   # 部署前端
   deploy-frontend:
@@ -62,7 +60,7 @@ jobs:
       run: npm install -g @cloudbase/cli
     
     - name: Deploy to CloudBase (Frontend)
-      run: tcb framework:deploy client
+      run: node deploy/build-client.js && tcb framework:deploy client
       env:
         TCB_API_KEY_ID: ${{ secrets.TCB_API_KEY_ID }}
         TCB_API_KEY: ${{ secrets.TCB_API_KEY }}

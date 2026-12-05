@@ -9,13 +9,11 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
 const { dbAsync } = require('../database');
-const { authMiddleware } = require('../middleware/auth');
+const { authMiddleware, sessionVersion } = require('../middleware/auth');
 const { successResponse, errorResponse, getCurrentTimestamp } = require('../utils/helpers');
 
 // JWT密钥 - 使用环境变量或默认值
-const JWT_SECRET = process.env.JWT_SECRET && process.env.JWT_SECRET.trim() !== '' 
-    ? process.env.JWT_SECRET 
-    : 'tianjin-data-property-default-secret-key-2024';
+const JWT_SECRET = require('../session-secret');
 
 const router = express.Router();
 
@@ -54,7 +52,8 @@ router.post('/login', [
                 id: user.id, 
                 username: user.username, 
                 phone: user.phone,
-                role: user.role 
+                role: user.role,
+                version: sessionVersion(user.password)
             },
             JWT_SECRET,
             { expiresIn: '7d' }

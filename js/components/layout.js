@@ -6,7 +6,7 @@
 class LayoutManager {
     constructor(options = {}) {
         this.options = {
-            apiBaseUrl: 'http://localhost:3002/api/site-config',
+            apiBaseUrl: '/api/site-config',
             headerContainerId: 'header-container',
             footerContainerId: 'footer-container',
             currentPage: '',

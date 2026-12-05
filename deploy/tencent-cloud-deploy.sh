@@ -157,7 +157,8 @@ if [ ! -f "package.json" ]; then
 fi
 
 # 安装依赖
-$NPM_PATH install --production
+$NPM_PATH ci --omit=dev
+$NODE_PATH "$APP_DIR/deploy/build-client.js"
 
 log_success "应用依赖安装完成"
 
@@ -180,7 +181,7 @@ MAX_FILE_SIZE=52428800
 LOG_LEVEL=info
 ENVFILE
     log_info "已创建默认.env配置文件"
-    log_warn "请记录JWT_SECRET: $JWT_SECRET"
+    chmod 600 .env
 else
     log_info ".env文件已存在，跳过创建"
 fi
@@ -196,11 +197,11 @@ log_success "环境配置完成"
 # =============================================================================
 log_info "步骤8/10: 初始化数据库..."
 
-if [ -f "scripts/initDatabase.js" ]; then
+if [ ! -f data/tj_data_property.db ]; then
     $NODE_PATH scripts/initDatabase.js
     log_success "数据库初始化完成"
 else
-    log_warn "未找到数据库初始化脚本，跳过"
+    log_info "沿用已有数据库"
 fi
 
 # =============================================================================
@@ -261,7 +262,7 @@ server {
 
     # 前端静态文件
     location / {
-        root $APP_DIR;
+        root $APP_DIR/dist;
         index index.html;
         try_files \$uri \$uri/ /index.html;
         
@@ -273,7 +274,7 @@ server {
 
     # 后端API代理
     location /api/ {
-        proxy_pass http://127.0.0.1:3002/;
+        proxy_pass http://127.0.0.1:3002;
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
@@ -292,11 +293,7 @@ server {
     }
 
     # 上传文件访问
-    location /uploads/ {
-        alias $APP_DIR/backend/uploads/;
-        expires 30d;
-        add_header Cache-Control "public";
-    }
+    location /uploads/ { return 404; }
 
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
